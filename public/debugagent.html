@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DebugAgent · Chenxin Wang</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5efcd; --gold:#d7a769; --dark:#2f2b26; --card:#fbf7e4; --line:#e3d4a9;
+  --text:#4a443c; --ok:#5b8a4a; --bad:#b4553f; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--dark);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6}
+a{color:var(--dark)}
+.wrap{width:min(1150px,90%);margin:0 auto}
+.back{display:inline-block;margin:28px 0 0;text-decoration:none;color:var(--text);font-size:1rem}
+.back:hover{color:var(--gold)}
+header{text-align:center;padding:40px 0 10px}
+header h1{font-family:"Playfair Display",Georgia,serif;font-size:4.6rem;font-weight:700;letter-spacing:.01em;color:var(--dark);margin:0;line-height:1.1}
+header h1 span{color:var(--gold)}
+header p.tag{font-size:1.4rem;margin:10px auto 0;max-width:760px;color:var(--dark)}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:22px 0 0}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 14px;font-size:.9rem;color:var(--text)}
+h2{font-family:"Playfair Display",Georgia,serif;color:var(--dark);font-size:2.5rem;text-align:center;margin:90px 0 10px;font-weight:600}
+h2::after{content:"";display:block;width:56px;height:3px;border-radius:2px;background:var(--gold);margin:14px auto 0}
+.sub{text-align:center;color:var(--text);max-width:760px;margin:0 auto 36px;font-size:1.1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 34px rgba(47,43,38,.08)}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:50px}
+.stat{padding:26px 28px;text-align:center}
+.stat .num{font-size:2.8rem;font-weight:600;color:var(--dark);line-height:1.1}
+.stat .num small{font-size:1.2rem;color:var(--text);font-weight:400}
+.stat .lbl{color:var(--text);margin-top:6px}
+
+/* replay */
+.picker{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:26px}
+.pick{font:inherit;font-size:.92rem;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--dark);border-radius:999px;padding:6px 14px;display:flex;gap:8px;align-items:center;transition:all .2s}
+.pick:hover{border-color:var(--gold)}
+.pick.active{background:var(--dark);color:var(--bg);border-color:var(--dark)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+.dot.f{background:var(--bad)}
+.replay{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
+.panel{padding:26px 28px}
+.panel h3{margin:0 0 6px;font-size:1.25rem;font-weight:500}
+.meta{font-size:.88rem;color:var(--text);margin-bottom:14px}
+.desc{margin:0 0 16px;font-size:1.02rem}
+.label{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:600;margin:16px 0 6px}
+pre{margin:0;font-family:var(--mono);font-size:.82rem;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.code{background:var(--dark);color:#f3ead0;border-radius:10px;padding:14px 16px;overflow:auto}
+.code.small{font-size:.76rem}
+.controls{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.btn{font:inherit;font-size:.92rem;cursor:pointer;border-radius:10px;padding:8px 16px;border:1px solid var(--dark);background:var(--dark);color:var(--bg)}
+.btn.ghost{background:transparent;color:var(--dark)}
+.btn:disabled{opacity:.4;cursor:default}
+.progress{margin-left:auto;font-size:.88rem;color:var(--text)}
+.speed{font-size:.85rem;color:var(--text);display:flex;gap:6px;align-items:center}
+.timeline{display:flex;flex-direction:column;gap:14px;min-height:300px}
+.empty{color:var(--text);text-align:center;padding:90px 20px;border:1px dashed var(--line);border-radius:12px}
+.step{border:1px solid var(--line);border-radius:12px;background:#fffdf3;overflow:hidden;animation:pop .35s ease}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.step-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:.86rem}
+.turn{font-family:"Dancing Script",cursive;font-size:1.4rem;color:var(--gold);line-height:1}
+.kind{border-radius:999px;padding:1px 10px;font-size:.76rem;font-weight:600;letter-spacing:.03em}
+.k-test{background:#e9e1c3;color:#5c5136}.k-read{background:#e4e7d6;color:#4d5a3a}.k-edit{background:#f1dcc0;color:#8a5a1f}
+.k-edittest{background:#f1dcc0;color:#8a5a1f}.k-submit{background:var(--dark);color:var(--bg)}.k-other{background:#eee;color:#555}
+.rc{margin-left:auto;font-family:var(--mono);font-size:.78rem}
+.rc.ok{color:var(--ok)}.rc.bad{color:var(--bad)}
+.thought{padding:10px 14px 0;font-size:.95rem;color:var(--dark)}
+.thought::before{content:"Agent: ";color:var(--gold);font-weight:600}
+.cmd{margin:10px 14px 0;background:var(--dark);color:#f3ead0;border-radius:8px;padding:10px 12px}
+.cmd .pr{color:var(--gold);user-select:none}
+.obs{margin:8px 14px 12px;background:#f4eed6;border-radius:8px;padding:10px 12px;color:#3c372f;max-height:220px;overflow:auto}
+.obs .pass{color:var(--ok);font-weight:600}.obs .fail{color:var(--bad);font-weight:600}
+.typing::after{content:"▍";animation:blink 1s steps(1) infinite;color:var(--gold)}
+@keyframes blink{50%{opacity:0}}
+.result{margin-top:16px;padding:18px 20px;border-radius:12px;animation:pop .35s ease}
+.result.ok{background:#e6eed8;border:1px solid #c2d3a6}
+.result.bad{background:#f5e0d6;border:1px solid #e3b9a6}
+.result h4{margin:0 0 6px;font-size:1.1rem}
+.result .row{display:flex;flex-wrap:wrap;gap:18px;font-size:.92rem;color:var(--text);margin-bottom:10px}
+.panel#task{position:sticky;top:20px}
+.code.diff{white-space:pre;overflow-x:auto;word-break:normal}
+.diff .add{color:#a9d18e}.diff .del{color:#e79a86}.diff .hunk{color:#9c927c}
+.note{font-size:.9rem;color:var(--text);text-align:center;margin:22px auto 0;max-width:820px}
+
+/* pipeline */
+.pipe{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.pcard{padding:24px 24px 26px;position:relative}
+.pcard .n{font-family:"Dancing Script",cursive;font-size:2.4rem;color:var(--gold);line-height:1}
+.pcard h3{margin:8px 0 8px;font-weight:500;font-size:1.2rem}
+.pcard p{margin:0;font-size:.95rem;color:var(--text)}
+
+/* chart */
+.chart{padding:30px 34px}
+.bar-row{display:grid;grid-template-columns:220px 1fr 60px;gap:14px;align-items:center;margin:14px 0}
+.bar-row .name{font-size:.98rem}
+.bar-row .name small{display:block;color:var(--text);font-size:.8rem}
+.track{background:#efe6c6;border-radius:8px;height:26px;overflow:hidden}
+.fill{height:100%;border-radius:8px;background:#cdbf98;width:0;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+.fill.hl{background:var(--gold)}
+.fill.top{background:var(--dark)}
+.val{font-weight:600;font-variant-numeric:tabular-nums}
+.chart .foot{font-size:.85rem;color:var(--text);margin-top:16px}
+
+.reward{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:24px}
+.reward .card{padding:22px 26px}
+.reward h3{margin:0 0 6px;font-weight:500;font-size:1.1rem}
+.reward p{margin:0;color:var(--text);font-size:.95rem}
+
+.links{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+footer{text-align:center;color:var(--text);padding:80px 0 40px;font-size:.9rem}
+
+@media (max-width:900px){
+  .replay{grid-template-columns:minmax(0,1fr)}
+  .panel#task{position:static}
+  .pipe{grid-template-columns:repeat(2,1fr)}
+  .reward{grid-template-columns:1fr}
+}
+@media (max-width:600px){
+  header h1{font-size:3rem}
+  .stats{grid-template-columns:1fr}
+  .pipe{grid-template-columns:1fr}
+  .bar-row{grid-template-columns:120px 1fr 50px}
+  .panel{padding:20px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../index.html">← Back to home</a>
+
+  <header>
+    <h1>Debug<span>Agent</span></h1>
+    <p class="tag">A small language model that learns to fix bugs the way a developer does: run the tests, read the code, edit, and re-run, trained with reinforcement learning.</p>
+    <div class="chips">
+      <span class="chip">Qwen2.5-3B + LoRA</span><span class="chip">Multi-turn bash agent</span>
+      <span class="chip">SFT distillation</span><span class="chip">GRPO</span><span class="chip">Reward shaping</span>
+      <span class="chip">vLLM</span><span class="chip">Ollama + Chrome extension</span>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="card stat"><div class="num">12.5<small>%</small></div><div class="lbl">3B base model solve rate</div></div>
+    <div class="card stat"><div class="num">63.6<small>%</small></div><div class="lbl">after SFT distillation from 7B</div></div>
+    <div class="card stat"><div class="num">72.1<small>%</small></div><div class="lbl">after GRPO, beating the 7B teacher (57.4%)</div></div>
+  </div>
+
+  <h2>Watch it work</h2>
+  <p class="sub">Pick a task and press <b>Play</b>. Each one is a real episode from the trained 3B model on a held-out task it never saw during training. Nothing here is scripted, and the failures are included too.</p>
+
+  <div class="picker" id="picker"></div>
+
+  <div class="replay">
+    <div class="card panel" id="task"></div>
+    <div class="card panel">
+      <div class="controls">
+        <button class="btn" id="play">▶ Play</button>
+        <button class="btn ghost" id="next">Step →</button>
+        <button class="btn ghost" id="reset">↺ Restart</button>
+        <label class="speed"><input type="checkbox" id="fast"> fast</label>
+        <span class="progress" id="prog"></span>
+      </div>
+      <div class="timeline" id="timeline"></div>
+      <div id="result"></div>
+    </div>
+  </div>
+  <p class="note">The agent can only act through bash commands in a sandbox, and has at most 6 turns. Hidden tests it never sees decide whether the fix really counts as solved. A live version runs locally through Ollama and a Chrome extension: select code on any page and click “Fix with DebugAgent”.</p>
+
+  <h2>How it’s built</h2>
+  <p class="sub">An end-to-end pipeline, from making training data to deploying the model on a laptop GPU.</p>
+  <div class="pipe">
+    <div class="card pcard"><div class="n">01</div><h3>Bug injection</h3><p>9 AST mutation operators (flipped comparisons, off-by-one, wrong operators, deleted statements…) turn correct MBPP solutions into 1–3-bug tasks, with visible and hidden tests.</p></div>
+    <div class="card pcard"><div class="n">02</div><h3>Agent environment</h3><p>A multi-turn, bash-only environment. Each command runs in an isolated, time-limited sandbox with no network. Static checks catch cheating such as editing tests or hard-coding outputs.</p></div>
+    <div class="card pcard"><div class="n">03</div><h3>SFT distillation</h3><p>A 7B teacher plays thousands of episodes. Only successful, clean trajectories are kept and used to fine-tune the 3B student with LoRA on assistant tokens only.</p></div>
+    <div class="card pcard"><div class="n">04</div><h3>GRPO</h3><p>Online RL with vLLM rollouts and hot-swapped LoRA adapters on a single GPU. Each task gets a group of attempts, and the model learns from how each attempt compares to the group.</p></div>
+  </div>
+
+  <h2>Results</h2>
+  <p class="sub">Solve rate on held-out tasks (visible and hidden tests must all pass).</p>
+  <div class="card chart" id="chart">
+    <div class="bar-row"><div class="name">Qwen2.5-3B<small>base, prompted</small></div><div class="track"><div class="fill" data-v="12.5"></div></div><div class="val">12.5%</div></div>
+    <div class="bar-row"><div class="name">Qwen2.5-7B<small>teacher, prompted</small></div><div class="track"><div class="fill" data-v="57.4"></div></div><div class="val">57.4%</div></div>
+    <div class="bar-row"><div class="name">3B + SFT<small>distilled from 7B</small></div><div class="track"><div class="fill hl" data-v="63.6"></div></div><div class="val">63.6%</div></div>
+    <div class="bar-row"><div class="name">3B + SFT + GRPO<small>shaped reward</small></div><div class="track"><div class="fill top" data-v="72.1"></div></div><div class="val">72.1%</div></div>
+    <div class="foot">A smaller model trained on its own experience ends up stronger than the model that taught it.</div>
+  </div>
+
+  <div class="reward">
+    <div class="card"><h3>Reward design matters</h3><p>I trained the same model with four reward functions: workspace tests pass (69.6%), hidden tests pass (68.5%), a shaped reward (72.1%), and the shaped reward plus a cheating penalty (70.0%). The shaped reward gives partial credit for the share of tests passed, and small penalties for wasted turns and badly formatted replies. It solved the most tasks and used the fewest turns.</p></div>
+    <div class="card"><h3>Runs on a laptop</h3><p>The final model is merged, quantized to 8-bit GGUF, and served with Ollama on an 8 GB RTX laptop GPU. A small local server streams each agent step to a Chrome side panel, so you can watch it debug in real time.</p></div>
+  </div>
+
+  <footer>© Chenxin Wang All Rights Reserved · <a href="../index.html">Home</a> · <a href="./contact.html">Contact</a></footer>
+</div>
+
+<script src="./debugagent_data.js"></script>
+<script>
+(function(){
+  const EP = window.DEBUGAGENT_EPISODES || [];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let cur = null, shown = 0, timer = null, playing = false;
+
+  function kindOf(cmd){
+    const c = (cmd||'').trim();
+    if (c === 'submit') return ['submit','SUBMIT'];
+    const edits = /cat\s*>\s*solution\.py|sed\s+-i|>\s*solution\.py|python3?\s+-c.*open\(/.test(c);
+    const tests = /test_solution\.py|pytest/.test(c);
+    if (edits && tests) return ['edittest','EDIT + TEST'];
+    if (edits) return ['edit','EDIT'];
+    if (tests) return ['test','RUN TESTS'];
+    if (/^(cat|head|tail|grep|sed -n|nl|ls)\b/.test(c)) return ['read','READ'];
+    return ['other','COMMAND'];
+  }
+  function colorObs(text){
+    return esc(text).replace(/^\[PASS\]/gm,'<span class="pass">[PASS]</span>')
+      .replace(/^\[(FAIL|ERROR)\]/gm,'<span class="fail">[$1]</span>')
+      .replace(/(\d+)\/(\d+) tests passed/g,(m,a,b)=>`<span class="${a===b?'pass':'fail'}">${m}</span>`);
+  }
+  function colorDiff(lines){
+    return lines.map(l => {
+      const e = esc(l);
+      if (l.startsWith('@@')) return `<span class="hunk">${e}</span>`;
+      if (l.startsWith('+')) return `<span class="add">${e}</span>`;
+      if (l.startsWith('-')) return `<span class="del">${e}</span>`;
+      return e;
+    }).join('\n');
+  }
+
+  function buildPicker(){
+    $('picker').innerHTML = EP.map((e,i) =>
+      `<button class="pick" data-i="${i}"><span class="dot ${e.solved?'':'f'}"></span>${esc(e.entry)}<span style="opacity:.6">· ${e.n_bugs} bug${e.n_bugs>1?'s':''}</span></button>`).join('');
+    $('picker').querySelectorAll('.pick').forEach(b => b.onclick = () => select(+b.dataset.i));
+  }
+
+  function select(i){
+    stop(); cur = EP[i]; shown = 0;
+    document.querySelectorAll('.pick').forEach((b,j) => b.classList.toggle('active', j===i));
+    $('task').innerHTML = `
+      <h3><code>${esc(cur.entry)}()</code></h3>
+      <div class="meta">${esc(cur.id)} · ${cur.n_bugs} injected bug${cur.n_bugs>1?'s':''} · held-out task</div>
+      <p class="desc">${esc(cur.description)}</p>
+      <div class="label">Buggy solution.py</div>
+      <pre class="code">${esc(cur.buggy)}</pre>
+      <div class="label">Visible test${cur.visible_tests.length>1?'s':''}</div>
+      <pre class="code small">${esc(cur.visible_tests.join('\n'))}</pre>
+      <div class="meta" style="margin-top:10px">Hidden tests are not shown to the agent.</div>`;
+    render();
+  }
+
+  function stepHTML(s, idx){
+    const [k,label] = kindOf(s.command);
+    const rc = s.obs.rc;
+    const rcHTML = rc===null||rc===undefined ? '' : `<span class="rc ${rc===0?'ok':'bad'}">exit ${rc}</span>`;
+    const obs = s.command==='submit' ? '' : `<pre class="obs">${colorObs(s.obs.out || '(no output)')}</pre>`;
+    return `<div class="step">
+      <div class="step-head"><span class="turn">${idx+1}</span><span class="kind k-${k}">${label}</span>${rcHTML}</div>
+      ${s.thought ? `<div class="thought">${esc(s.thought)}</div>` : ''}
+      <pre class="cmd"><span class="pr">$ </span>${esc(s.command)}</pre>
+      ${obs}</div>`;
+  }
+
+  function render(){
+    const tl = $('timeline');
+    if (!cur){ tl.innerHTML = '<div class="empty">Choose a task above.</div>'; return; }
+    if (shown === 0) tl.innerHTML = '<div class="empty">Press ▶ Play to watch the agent, or Step → to go one turn at a time.</div>';
+    else tl.innerHTML = cur.steps.slice(0,shown).map(stepHTML).join('');
+    const done = shown >= cur.steps.length;
+    $('result').innerHTML = done ? resultHTML() : '';
+    $('prog').textContent = `turn ${shown} / ${cur.steps.length}`;
+    $('next').disabled = done;
+    $('play').disabled = done;
+    $('play').textContent = playing ? '❚❚ Pause' : '▶ Play';
+    if (shown > 0){
+      const last = tl.lastElementChild;
+      if (last && playing) last.scrollIntoView({behavior:'smooth', block:'nearest'});
+    }
+  }
+
+  function resultHTML(){
+    const ok = cur.solved;
+    const why = ok ? 'Fixed. All visible and hidden tests pass.'
+      : (cur.submitted ? 'Submitted, but the fix is wrong.' : 'Ran out of turns before finding a correct fix.');
+    return `<div class="result ${ok?'ok':'bad'}">
+      <h4>${ok?'✓ Solved':'✗ Not solved'}: ${why}</h4>
+      <div class="row"><span>Visible tests: <b>${cur.visible}</b></span><span>Hidden tests: <b>${cur.hidden}</b></span><span>Turns used: <b>${cur.turns}</b> / 6</span></div>
+      ${cur.diff.length ? `<div class="label" style="margin-top:4px">Final change</div><pre class="code diff">${colorDiff(cur.diff)}</pre>` : '<div class="meta">No change was made to the code.</div>'}
+    </div>`;
+  }
+
+  function advance(){
+    if (!cur || shown >= cur.steps.length){ stop(); return; }
+    shown++; render();
+    if (shown >= cur.steps.length) stop();
+  }
+  function play(){
+    if (!cur) return;
+    if (playing){ stop(); return; }
+    playing = true; render();
+    const tick = () => { advance(); if (playing) timer = setTimeout(tick, $('fast').checked ? 700 : 2200); };
+    tick();
+  }
+  function stop(){ playing = false; clearTimeout(timer); timer = null; if (cur) render(); }
+
+  $('play').onclick = play;
+  $('next').onclick = () => { stop(); advance(); };
+  $('reset').onclick = () => { stop(); shown = 0; render(); };
+
+  buildPicker();
+  if (EP.length) select(2); else render();
+
+  // animate bars when visible
+  const fills = document.querySelectorAll('.fill');
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting){ fills.forEach(f => f.style.width = f.dataset.v + '%'); io.disconnect(); }
+  }), {threshold:.3});
+  io.observe($('chart'));
+})();
+</script>
+</body>
+</html>
